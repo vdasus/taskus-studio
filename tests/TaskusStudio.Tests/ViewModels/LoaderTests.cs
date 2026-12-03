@@ -78,4 +78,17 @@ public class LoaderTests
         vm.IsDirty.Should().BeTrue();
         vm.YamlText.Should().Contain("folder: other");
     }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    public void Aliases_AreRejected()
+    {
+        var vm = TestData.NewDocument();
+        var bomb = "a: &a [x, x, x, x, x, x, x, x, x, x]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]\n" + TASK;
+
+        vm.LoadText(bomb, "task.yaml").Should().BeFalse();
+
+        vm.FileWarning.Should().Contain("aliases").And.Contain("line 2");
+    }
 }

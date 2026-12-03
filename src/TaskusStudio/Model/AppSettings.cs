@@ -44,6 +44,10 @@ public sealed class AppSettings
         {
             settings = new(); // a broken file is replaced on the next save
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            settings = new(); // unreadable: start with defaults rather than not at all
+        }
 
         settings.FilePath = path;
         return settings;

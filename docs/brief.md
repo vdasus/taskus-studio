@@ -42,7 +42,8 @@ users do not need a GUI.
   `--secrets=<secrets file from the settings>` and show its raw console output in the bottom panel,
   ERR/WRN lines highlighted. The output is not parsed.
 - Dry run asks for confirmation when the source makes a real call that may change data: http source with
-  POST, PUT, PATCH or DELETE, or a SQL query that does not start with `SELECT` or `WITH`.
+  POST, PUT, PATCH or DELETE, or a SQL query that does not start with `SELECT` or `WITH`, has more than one
+  statement or contains a data-changing keyword (`INSERT`, `UPDATE`, `DELETE`, `CREATE`, `CALL` and the like).
 - GUI has no execution engine of its own.
 
 ### Secrets

@@ -81,7 +81,14 @@ public sealed partial class MainWindow : Window, IDialogs
         settings.PanelWidths = PanelColumns
             .Select(c => widths.TryGetValue(c, out var collapsed) ? collapsed.Value : Panels.ColumnDefinitions[c].ActualWidth)
             .ToList();
-        settings.Save();
+        try
+        {
+            settings.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The window is gone: nowhere to report it; the previous layout stays.
+        }
     }
 
     protected override async void OnClosing(WindowClosingEventArgs e)

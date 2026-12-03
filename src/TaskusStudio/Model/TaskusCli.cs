@@ -79,12 +79,13 @@ public static partial class TaskusCli
 
     /// <summary>
     /// True when the source call can change data: an http source with a method other than GET,
-    /// or a SQL query that does not start with SELECT or WITH.
+    /// or a SQL query that does not start with SELECT or WITH, has more than one statement or contains a
+    /// data-changing keyword (a Postgres WITH can hold a DELETE).
     /// </summary>
     public static bool SourceMayChangeData(string type, string? method, string? query) => type switch
     {
         "http" => !string.IsNullOrWhiteSpace(method) && !method.Trim().Equals("GET", StringComparison.OrdinalIgnoreCase),
-        "postgres" or "odbc" => !ReadOnlySql().IsMatch(query ?? ""),
+        "postgres" or "odbc" => !ReadOnlySql().IsMatch(query ?? "") || ChangingSql().IsMatch(query ?? ""),
         _ => false,
     };
 
@@ -96,4 +97,8 @@ public static partial class TaskusCli
 
     [GeneratedRegex(@"^\s*(--[^\n]*\n\s*)*\(?\s*(select|with)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ReadOnlySql();
+
+    // shortcut: also matches these words inside string literals and comments; an extra question is harmless.
+    [GeneratedRegex(@";\s*\S|\b(insert|update|delete|merge|upsert|truncate|drop|alter|create|grant|revoke|call|exec|execute|copy|vacuum|lock)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ChangingSql();
 }

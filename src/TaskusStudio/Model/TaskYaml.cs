@@ -30,6 +30,14 @@ public static class TaskYaml
     {
         try
         {
+            // Nested aliases expand exponentially when loaded into fields (billion laughs); task files have no use for them.
+            var scanner = new Scanner(new StringReader(text));
+            while (scanner.MoveNext())
+            {
+                if (scanner.Current is YamlDotNet.Core.Tokens.AnchorAlias alias)
+                    return Result.Failure<YamlMappingNode>($"line {alias.Start.Line}: aliases (*{alias.Value}) are not supported in task files");
+            }
+
             var stream = new YamlStream();
             stream.Load(new StringReader(text));
             return stream.Documents.Count == 0

@@ -528,9 +528,11 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (!IsValid && !await dialogs.ConfirmAsync("Save an invalid task?", $"The task has {Problems.Count} problem(s); taskus will refuse to run it.\n\n{string.Join("\n", Problems.Take(5))}"))
             return false;
+        string written;
         try
         {
             fs.File.WriteAllText(file, YamlText);
+            written = fs.File.ReadAllText(file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -539,7 +541,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         // Self-check: what was written reads back to the same task.
-        var check = TaskYaml.Read(fs.File.ReadAllText(file));
+        var check = TaskYaml.Read(written);
         FileWarning = check.IsFailure ? $"The saved file does not read back: {check.Error}" : null;
         FilePath = file;
         IsDirty = false;
@@ -611,6 +613,21 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task RunTaskusAsync(bool dryRun)
     {
+        if (IsRunning)
+            return; // F5 and F6 are separate commands: each one blocks only itself
+        IsRunning = true;
+        try
+        {
+            await RunTaskusOnceAsync(dryRun);
+        }
+        finally
+        {
+            IsRunning = false;
+        }
+    }
+
+    private async Task RunTaskusOnceAsync(bool dryRun)
+    {
         BottomTab = 1;
         Output.Clear();
         if (Settings.TaskusPath.Length == 0 || !fs.File.Exists(Settings.TaskusPath))
@@ -627,7 +644,6 @@ public sealed partial class MainViewModel : ObservableObject
             && !await dialogs.ConfirmAsync("Source makes a real call", "A dry run writes nothing to the sink, but it reads the source for real: this source call can change data. Run it?"))
             return;
 
-        IsRunning = true;
         running = new CancellationTokenSource();
         try
         {
@@ -653,7 +669,6 @@ public sealed partial class MainViewModel : ObservableObject
         }
         finally
         {
-            IsRunning = false;
             running.Dispose();
             running = null;
         }

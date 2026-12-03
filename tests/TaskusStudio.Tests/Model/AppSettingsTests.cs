@@ -100,4 +100,35 @@ public class AppSettingsTests
         settings.RecentFiles.Should().NotContain("/f5.yaml");
         settings.RecentFiles.Skip(1).Should().Equal("/f12.yaml", "/f11.yaml", "/f10.yaml", "/f9.yaml", "/f8.yaml", "/f7.yaml", "/f6.yaml", "/f4.yaml", "/f3.yaml");
     }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void Load_UnreadableFile_GivesDefaults()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "file modes are Unix-only");
+        using var user = new TempFolder();
+        var app = Path.Combine(user.Path, "missing-app-folder");
+        var file = Path.Combine(user.Path, AppSettings.FILE_NAME);
+        File.WriteAllText(file, "{}");
+        File.SetUnixFileMode(file, UnixFileMode.None);
+        Assert.SkipWhen(CanRead(file), "running as root: the file stays readable");
+
+        var settings = AppSettings.Load(app, user.Path);
+
+        settings.FilePath.Should().Be(file);
+        settings.TaskusPath.Should().BeEmpty();
+    }
+
+    private static bool CanRead(string file)
+    {
+        try
+        {
+            File.ReadAllText(file);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 }
