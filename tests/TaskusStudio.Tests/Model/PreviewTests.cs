@@ -123,4 +123,15 @@ public class PreviewTests
         Preview.Files(fs, "/in", "").Select(fs.Path.GetFileName).Should().Equal("a.xlsx", "b.xlsx");
         Preview.Files(fs, "/missing", "*.xlsx").Should().BeEmpty();
     }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    public void Evaluate_ColumnThatDoesNotExist_IsAnError()
+    {
+        var row = new Dictionary<string, object?> { ["Code"] = null };
+
+        Preview.Evaluate("x", "{{ row.Code ?? 0 }}", row).Value.Should().Be(0);
+        Preview.Evaluate("x", "{{ row.code ?? 0 }}", row).Error.Should().Contain("no field 'code'");
+    }
 }

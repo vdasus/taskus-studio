@@ -48,7 +48,14 @@ public static class Preview
     /// <summary>The value of one template for one row, or its error.</summary>
     public static Result<object?> Evaluate(string field, string template, Row row) =>
         RowMapper.Create([KeyValuePair.Create(field.Length == 0 ? "field" : field, template)])
-            .Bind(mapper => mapper.Map(row))
+            .Bind(mapper =>
+            {
+                var mapped = mapper.Map(row);
+                // Preview rows come from a sheet, where Taskus fails a row for a column that does not exist.
+                return mapper.MissingFields.Count > 0
+                    ? Result.Failure<Row>($"the source has no field {string.Join(", ", mapper.MissingFields.Select(f => $"'{f}'"))}")
+                    : mapped;
+            })
             .Map(mapped => mapped.Values.Single());
 
     public static string Format(object? value) => value switch
