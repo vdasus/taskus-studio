@@ -11,7 +11,14 @@ public static class TaskYaml
 
     /// <summary>A scalar; multi-line text (SQL, bodies) as a literal block, the emitter quotes the rest when needed.</summary>
     public static YamlScalarNode Scalar(string text) =>
-        new(text) { Style = text.Contains('\n') ? ScalarStyle.Literal : ScalarStyle.Any };
+        new(text) { Style = text.Contains('\n') ? ScalarStyle.Literal : IsNull(text) ? ScalarStyle.SingleQuoted : ScalarStyle.Any };
+
+    // Unquoted, these texts read back as null, which is no value for a template or a setting.
+    private static bool IsNull(string? text) => text is null or "" or "~" or "null" or "Null" or "NULL";
+
+    /// <summary>The text of a setting or template; an unquoted null is an empty text.</summary>
+    public static string ValueText(YamlNode node) =>
+        node is YamlScalarNode { Style: ScalarStyle.Plain } scalar && IsNull(scalar.Value) ? "" : Text(node);
 
     public static string Text(YamlNode node) => node is YamlScalarNode scalar ? scalar.Value ?? "" : node.ToString();
 
@@ -40,6 +47,8 @@ public static class TaskYaml
 
             var stream = new YamlStream();
             stream.Load(new StringReader(text));
+            if (stream.Documents.Count > 1)
+                return Result.Failure<YamlMappingNode>("a file holds one YAML document; move what follows the '---' line to its own file");
             return stream.Documents.Count == 0
                 ? new YamlMappingNode()
                 : stream.Documents[0].RootNode is YamlMappingNode map ? map : Result.Failure<YamlMappingNode>("a task file must be a mapping");

@@ -139,7 +139,8 @@ public sealed partial class MainViewModel : ObservableObject
             root.Add(name.Key, name.Value);
         root.Add("source", Source.ToYaml());
         var map = new YamlMappingNode();
-        foreach (var entry in MapEntries.Where(e => e.Field.Trim().Length > 0))
+        // A duplicate (often a name half typed) cannot be in YAML twice: Validate reports it.
+        foreach (var entry in MapEntries.Where(e => e.Field.Trim().Length > 0).DistinctBy(e => e.Field.Trim()))
             map.Add(entry.Field.Trim(), TaskYaml.Scalar(entry.Template));
         if (map.Children.Count > 0)
             root.Add("map", map);
@@ -182,7 +183,7 @@ public sealed partial class MainViewModel : ObservableObject
                         break;
                     case ("map", YamlMappingNode map):
                         foreach (var (field, template) in map.Children)
-                            MapEntries.Add(new MapEntryViewModel(Changed, TaskYaml.Text(field), TaskYaml.Text(template)));
+                            MapEntries.Add(new MapEntryViewModel(Changed, TaskYaml.Text(field), TaskYaml.ValueText(template)));
                         break;
                     default:
                         if (Run.Field(key) is { } setting)
@@ -232,6 +233,21 @@ public sealed partial class MainViewModel : ObservableObject
                 case MapEntryViewModel entry:
                     entry.Error = problem.Message;
                     break;
+            }
+        }
+
+        foreach (var entry in MapEntries.Where(e => e.Field.Trim().Length > 0).GroupBy(e => e.Field.Trim()).SelectMany(g => g.Skip(1)))
+        {
+            entry.Error = "duplicate field name: this line is not saved";
+            Problems.Add(new Problem($"map.{entry.Field.Trim()}", entry.Error));
+        }
+
+        foreach (var (section, path) in new[] { (Source, "source"), (Sink, "sink") })
+        {
+            foreach (var field in section.Fields.Where(f => f.DuplicateKey is not null))
+            {
+                field.Error = $"duplicate name '{field.DuplicateKey}': only its first line is saved";
+                Problems.Add(new Problem($"{path}.{field.Name}", field.Error));
             }
         }
 
@@ -437,7 +453,17 @@ public sealed partial class MainViewModel : ObservableObject
             SecretsStatus = $"{file} not found: secret references are not checked.";
         else
         {
-            var loaded = Secrets.Load(fs, file, OperatingSystem.IsWindows() ? SecretsProtection.Unprotect : null);
+            Result<JsonObject> loaded;
+            try
+            {
+                loaded = Secrets.Load(fs, file, OperatingSystem.IsWindows() ? SecretsProtection.Unprotect : null);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Often only the account that runs taskus may read it; Studio must still start.
+                loaded = Result.Failure<JsonObject>($"Cannot read {file}: {ex.Message} Secret references are not checked.");
+            }
+
             if (loaded.IsSuccess)
             {
                 secrets = loaded.Value;

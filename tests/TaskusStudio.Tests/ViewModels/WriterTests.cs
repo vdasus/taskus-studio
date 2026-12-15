@@ -114,4 +114,62 @@ public class WriterTests
 
         Keys(vm.YamlText).Should().NotContain("map");
     }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    public void DuplicateMapField_IsAProblemAndOtherEditsAreStillWritten()
+    {
+        var vm = TestData.NewDocument();
+        vm.AddColumn("email");
+        vm.AddColumn("x");
+
+        vm.MapEntries[1].Field = "email";
+        vm.Source.Field("folder")!.Text = "in2";
+
+        vm.YamlText.Should().Contain("folder: in2");
+        Section(vm.YamlText, "map").Children.Should().ContainSingle();
+        vm.MapEntries[0].Error.Should().BeNull();
+        vm.MapEntries[1].Error.Should().StartWith("duplicate field name");
+        vm.Problems.Should().Contain(p => p.Path == "map.email");
+
+        vm.MapEntries[1].Field = "email2";
+        Section(vm.YamlText, "map").Children.Should().HaveCount(2);
+        vm.Problems.Should().NotContain(p => p.Path.StartsWith("map"));
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    public void DuplicateHeader_IsAProblem()
+    {
+        var vm = TestData.NewDocument();
+        vm.Source.Type = "http";
+        var headers = vm.Source.Field("headers")!;
+
+        headers.Entries.Add(new TaskusStudio.ViewModels.KeyValueViewModel { Key = "Accept", Value = "a" });
+        headers.Entries.Add(new TaskusStudio.ViewModels.KeyValueViewModel { Key = "Accept", Value = "b" });
+
+        vm.Problems.Should().Contain(p => p.Path == "source.headers" && p.Message.Contains("'Accept'"));
+        vm.YamlText.Should().Contain("Accept: a").And.NotContain("Accept: b");
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("~")]
+    [InlineData("NULL")]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    public void TemplateThatLooksLikeNull_StaysText(string template)
+    {
+        var vm = TestData.NewDocument();
+        vm.Source.Field("folder")!.Text = "in";
+        vm.Sink.Field("folder")!.Text = "out";
+        vm.Sink.Field("file")!.Text = "a.xlsx";
+        vm.AddColumn("x");
+
+        vm.MapEntries[0].Template = template;
+
+        Taskus.Config.TaskLoader.Parse(vm.YamlText, "t", []).Value.Map["x"].Should().Be(template);
+    }
 }

@@ -27,6 +27,7 @@ public class TaskusCliTests
     [InlineData("selection_update()", true)]
     [InlineData("select 1; delete from clients", true)]
     [InlineData("with d as (delete from t returning *) select * from d", true)]
+    [InlineData("select * into backup from clients", true)]
     [InlineData("select 1;", false)]
     [InlineData("select created_at, updated from t", false)]
     [InlineData("", true)]

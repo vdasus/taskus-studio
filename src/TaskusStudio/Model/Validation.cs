@@ -25,8 +25,16 @@ public static partial class Validation
                 values[m.Groups["name"].Value] = StandIn(m.Groups["key"].Value);
         }
 
-        var result = TaskLoader.Parse(text, name, values);
-        return result.IsSuccess ? [] : Split(result.Error);
+        try
+        {
+            var result = TaskLoader.Parse(text, name, values);
+            return result.IsSuccess ? [] : Split(result.Error);
+        }
+        catch (Exception ex)
+        {
+            // Runs on every key press: an exception here would close the editor with unsaved work.
+            return [new Problem("", $"Taskus cannot read this task: {ex.Message}")];
+        }
     }
 
     public static IReadOnlyList<Problem> Split(string error) =>

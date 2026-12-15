@@ -28,3 +28,9 @@ Trusted Publishing), then push Studio.
 `CaptureRenderedFrame` does not include. **Fix:** in `tools/Screenshots`, focus the `TextArea` itself, and set
 `Popup.ShouldUseOverlayLayerProperty.OverrideDefaultValue<CompletionWindowBase>(true)` with a background
 style for `CompletionList`.
+
+## An edit is shown in the form but is missing in the saved YAML
+
+**Cause:** an exception inside `MainViewModel.Refresh` (a duplicate YAML key, for example) is swallowed by the
+Avalonia binding when it starts from a text box, so `YamlText` keeps its old value; from a command it closes the
+app. **Fix:** nothing called from `Refresh` may throw; turn invalid input into a `Problem`.

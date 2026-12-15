@@ -214,6 +214,10 @@ public sealed partial class FieldViewModel : ObservableObject
         Nested?.Clear();
     }
 
+    /// <summary>A name that two lines of a dictionary share; YAML can hold only one of them.</summary>
+    public string? DuplicateKey =>
+        Entries.Select(e => e.Key.Trim()).Where(k => k.Length > 0).GroupBy(k => k).FirstOrDefault(g => g.Count() > 1)?.Key;
+
     /// <summary>The YAML value, or null when the field is not set.</summary>
     public YamlNode? ToYaml()
     {
@@ -223,7 +227,7 @@ public sealed partial class FieldViewModel : ObservableObject
                 return BoolValue == (Spec.DefaultText == "true") ? null : new YamlScalarNode(BoolValue ? "true" : "false");
             case FieldKind.Dictionary:
                 var map = new YamlMappingNode();
-                foreach (var entry in Entries.Where(e => e.Key.Trim().Length > 0))
+                foreach (var entry in Entries.Where(e => e.Key.Trim().Length > 0).DistinctBy(e => e.Key.Trim()))
                     map.Add(entry.Key.Trim(), TaskYaml.Scalar(entry.Value));
                 return map.Children.Count == 0 ? null : map;
             case FieldKind.List:
@@ -248,10 +252,10 @@ public sealed partial class FieldViewModel : ObservableObject
         {
             case (FieldKind.Dictionary, YamlMappingNode map):
                 foreach (var (key, value) in map.Children)
-                    Entries.Add(new KeyValueViewModel { Key = TaskYaml.Text(key), Value = TaskYaml.Text(value) });
+                    Entries.Add(new KeyValueViewModel { Key = TaskYaml.Text(key), Value = TaskYaml.ValueText(value) });
                 return [];
             case (FieldKind.List, YamlSequenceNode list):
-                Text = string.Join(", ", list.Children.Select(TaskYaml.Text));
+                Text = string.Join(", ", list.Children.Select(TaskYaml.ValueText));
                 return [];
             case (FieldKind.Object, YamlMappingNode map):
                 IsEnabled = true;
@@ -260,7 +264,7 @@ public sealed partial class FieldViewModel : ObservableObject
                 BoolValue = bool.TryParse(scalar.Value, out var b) && b;
                 return [];
             case (_, YamlScalarNode scalar):
-                Text = scalar.Value ?? "";
+                Text = TaskYaml.ValueText(scalar);
                 return [];
             default:
                 Text = node.ToString();

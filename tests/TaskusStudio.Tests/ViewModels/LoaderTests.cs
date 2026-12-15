@@ -1,3 +1,9 @@
+using System.IO.Abstractions;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using TaskusStudio.Model;
+using TaskusStudio.ViewModels;
+
 namespace TaskusStudio.Tests.ViewModels;
 
 public class LoaderTests
@@ -90,5 +96,49 @@ public class LoaderTests
         vm.LoadText(bomb, "task.yaml").Should().BeFalse();
 
         vm.FileWarning.Should().Contain("aliases").And.Contain("line 2");
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    public void NullValues_LoadAsEmpty()
+    {
+        var vm = TestData.NewDocument();
+
+        vm.LoadText("source: { type: excel, folder: in, sheet: ~ }\nmap: { a: , b: ~ }\nsink: { type: excel, folder: out, file: a.xlsx }", null).Should().BeTrue();
+
+        vm.MapEntries.Select(e => e.Template).Should().Equal("", "");
+        vm.Source.Field("sheet")!.Text.Should().BeEmpty();
+        vm.YamlText.Should().NotContain("~");
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    public void SecondDocument_IsRefusedInsteadOfDropped()
+    {
+        var vm = TestData.NewDocument();
+
+        vm.LoadText("source: { type: excel }\n---\nsource: { type: http }\n", null).Should().BeFalse();
+
+        vm.FileWarning.Should().Contain("one YAML document");
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    public void UnreadableSecretsFile_StudioStillStarts()
+    {
+        var fs = Substitute.For<IFileSystem>();
+        var existing = OperatingSystem.IsWindows() ? ".sec" : ".yaml";
+        fs.File.Exists(default!).ReturnsForAnyArgs(c => c.Arg<string>().EndsWith(existing));
+        fs.File.ReadAllText(default!).ThrowsForAnyArgs(new UnauthorizedAccessException("denied"));
+        fs.File.ReadAllBytes(default!).ThrowsForAnyArgs(new UnauthorizedAccessException("denied"));
+
+        var vm = new MainViewModel(
+            new AppSettings { SecretsPath = "/srv/secrets.yaml" }, Substitute.For<IDialogs>(), fs);
+
+        vm.SecretsStatus.Should().Contain("Cannot read /srv/secrets.yaml").And.Contain("denied");
+        vm.SecretNames.Should().BeEmpty();
     }
 }

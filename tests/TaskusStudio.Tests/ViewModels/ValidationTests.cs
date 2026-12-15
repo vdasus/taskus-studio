@@ -127,4 +127,14 @@ public class ValidationTests
 
         vm.MapEntries[0].Error.Should().NotBeNullOrEmpty();
     }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    public void Check_SecretWithoutValueInTheMap_IsAProblemNotAnException()
+    {
+        const string TASK = "source: { type: excel, folder: in }\nmap: { a: \"${secret:empty}\" }\nsink: { type: excel, folder: out, file: a.xlsx }";
+
+        TaskusStudio.Model.Validation.Check(TASK, "t", new System.Text.Json.Nodes.JsonObject { ["empty"] = null }).Should().NotBeEmpty();
+    }
 }

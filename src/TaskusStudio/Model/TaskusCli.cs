@@ -99,6 +99,6 @@ public static partial class TaskusCli
     private static partial Regex ReadOnlySql();
 
     // shortcut: also matches these words inside string literals and comments; an extra question is harmless.
-    [GeneratedRegex(@";\s*\S|\b(insert|update|delete|merge|upsert|truncate|drop|alter|create|grant|revoke|call|exec|execute|copy|vacuum|lock)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@";\s*\S|\b(insert|update|delete|merge|upsert|truncate|drop|alter|create|grant|revoke|call|exec|execute|copy|vacuum|lock|into)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ChangingSql();
 }
