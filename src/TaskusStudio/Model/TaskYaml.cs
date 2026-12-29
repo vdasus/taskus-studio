@@ -11,7 +11,11 @@ public static class TaskYaml
 
     /// <summary>A scalar; multi-line text (SQL, bodies) as a literal block, the emitter quotes the rest when needed.</summary>
     public static YamlScalarNode Scalar(string text) =>
-        new(text) { Style = text.Contains('\n') ? ScalarStyle.Literal : IsNull(text) ? ScalarStyle.SingleQuoted : ScalarStyle.Any };
+        new(text) { Style = StartsWithBlankLine(text) ? ScalarStyle.DoubleQuoted : text.Contains('\n') ? ScalarStyle.Literal : IsNull(text) ? ScalarStyle.SingleQuoted : ScalarStyle.Any };
+
+    // A literal block takes its indentation from the first line with text: spaces on a line before it do not read back.
+    private static bool StartsWithBlankLine(string text) =>
+        text.Contains('\n') && (string.IsNullOrWhiteSpace(text) || text[..^text.TrimStart().Length].LastIndexOf('\n') is > 0 and var end && text[..end].Trim('\r', '\n').Length > 0);
 
     // Unquoted, these texts read back as null, which is no value for a template or a setting.
     private static bool IsNull(string? text) => text is null or "" or "~" or "null" or "Null" or "NULL";

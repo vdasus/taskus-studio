@@ -55,4 +55,45 @@ public class RunAndSaveTests
         vm.FileWarning.Should().Contain("Cannot save").And.Contain("share violation");
         vm.FilePath.Should().BeNull();
     }
+
+    [Theory]
+    [Trait("Category", "Integration")]
+    [Trait("Priority", "High")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Save_FileChangedOnDisk_AsksFirst(bool overwrite)
+    {
+        using var temp = new TempFolder();
+        var dialogs = Substitute.For<IDialogs>();
+        dialogs.ConfirmAsync(default!, default!).ReturnsForAnyArgs(overwrite);
+        var vm = new MainViewModel(new AppSettings(), dialogs, new FileSystem());
+        var task = Path.Combine(temp.Path, "task.yaml");
+        File.WriteAllText(task, "source:\n  type: excel\n  folder: in\nsink:\n  type: excel\n  folder: out\n  file: a.xlsx\n");
+        vm.OpenFile(task);
+        vm.Run.Field("name")!.Text = "first";
+        (await vm.SaveAsync()).Should().BeTrue();
+        await dialogs.DidNotReceiveWithAnyArgs().ConfirmAsync(default!, default!);
+
+        File.AppendAllText(task, "# edited elsewhere\n");
+        vm.Run.Field("name")!.Text = "second";
+        var saved = await vm.SaveAsync();
+
+        saved.Should().Be(overwrite);
+        vm.IsDirty.Should().Be(!overwrite);
+        File.ReadAllText(task).Contains("# edited elsewhere").Should().Be(!overwrite);
+        await dialogs.Received(1).ConfirmAsync("File changed on disk", Arg.Any<string>());
+    }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [InlineData("/etc/taskus/secrets.sec", "/etc/taskus/secrets.yaml")]
+    [InlineData("/etc/taskus/my.yml", "/etc/taskus/my.yml")]
+    public void Settings_ProtectedSecretsName_BecomesThePlainName(string typed, string expected)
+    {
+        var settings = new AppSettings();
+
+        new SettingsViewModel(settings) { SecretsPath = typed }.Apply();
+
+        settings.SecretsPath.Should().Be(expected);
+    }
 }

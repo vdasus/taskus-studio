@@ -141,4 +141,23 @@ public class LoaderTests
         vm.SecretsStatus.Should().Contain("Cannot read /srv/secrets.yaml").And.Contain("denied");
         vm.SecretNames.Should().BeEmpty();
     }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    [InlineData("logExclude: ['Name, first']\n", "", "logExclude")]
+    [InlineData("", "  overwrite: yes\n", "sink.overwrite")]
+    [InlineData("", "  sheet: 'Data '\n", "sink.sheet")]
+    [InlineData("logExclude: [email, code]\n", "  overwrite: true\n  sheet: Data\n", null)]
+    public void ValueThatASaveWouldChange_GivesWarning(string run, string sink, string? path)
+    {
+        var vm = TestData.NewDocument();
+
+        vm.LoadText(TASK + sink + run, null).Should().BeTrue();
+
+        if (path is null)
+            vm.FileWarning.Should().BeNull();
+        else
+            vm.FileWarning.Should().Contain($"cannot keep these values as written: {path}.");
+    }
 }

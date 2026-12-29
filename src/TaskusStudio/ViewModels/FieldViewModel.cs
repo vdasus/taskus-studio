@@ -207,6 +207,7 @@ public sealed partial class FieldViewModel : ObservableObject
 
     public void Clear()
     {
+        AlteredPath = null;
         Text = "";
         BoolValue = Spec.DefaultText == "true";
         Entries.Clear();
@@ -217,6 +218,12 @@ public sealed partial class FieldViewModel : ObservableObject
     /// <summary>A name that two lines of a dictionary share; YAML can hold only one of them.</summary>
     public string? DuplicateKey =>
         Entries.Select(e => e.Key.Trim()).Where(k => k.Length > 0).GroupBy(k => k).FirstOrDefault(g => g.Count() > 1)?.Key;
+
+    /// <summary>A line with a value but no name; YAML cannot hold it.</summary>
+    public bool HasUnnamedEntry => Entries.Any(e => e.Key.Trim().Length == 0 && e.Value.Trim().Length > 0);
+
+    /// <summary>Path of the setting when the loaded value is not the one a save would write, else null.</summary>
+    public string? AlteredPath { get; private set; }
 
     /// <summary>The YAML value, or null when the field is not set.</summary>
     public YamlNode? ToYaml()
@@ -255,16 +262,23 @@ public sealed partial class FieldViewModel : ObservableObject
                     Entries.Add(new KeyValueViewModel { Key = TaskYaml.Text(key), Value = TaskYaml.ValueText(value) });
                 return [];
             case (FieldKind.List, YamlSequenceNode list):
-                Text = string.Join(", ", list.Children.Select(TaskYaml.ValueText));
+                var items = list.Children.Select(TaskYaml.ValueText).ToList();
+                Text = string.Join(", ", items);
+                if (items.Any(i => i.Contains(',') || i != i.Trim()))
+                    AlteredPath = path;
                 return [];
             case (FieldKind.Object, YamlMappingNode map):
                 IsEnabled = true;
                 return Nested!.Load(map, path);
             case (FieldKind.Bool, YamlScalarNode scalar):
-                BoolValue = bool.TryParse(scalar.Value, out var b) && b;
+                if (!bool.TryParse(scalar.Value, out var b))
+                    AlteredPath = path; // "yes" or a secret reference: taskus rejects it, the check box shows false
+                BoolValue = b;
                 return [];
             case (_, YamlScalarNode scalar):
                 Text = TaskYaml.ValueText(scalar);
+                if (Spec.Kind == FieldKind.Text && Text != Text.Trim() && !Text.Contains('\n'))
+                    AlteredPath = path;
                 return [];
             default:
                 Text = node.ToString();

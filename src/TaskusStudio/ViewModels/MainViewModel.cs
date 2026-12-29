@@ -18,6 +18,7 @@ public sealed partial class MainViewModel : ObservableObject
     private (string Type, string Folder, string Pattern, string Sheet) previewKey;
     private JsonObject? secrets;
     private CancellationTokenSource? running;
+    private string? textOnDisk; // of FilePath, as last read or written here
 
     public MainViewModel(AppSettings settings, IDialogs dialogs, IFileSystem? fs = null)
     {
@@ -197,10 +198,14 @@ public sealed partial class MainViewModel : ObservableObject
             var warnings = new List<string>();
             if (path is not null && TaskYaml.HasComments(text))
                 warnings.Add("This file has comments; saving it from Studio removes them.");
+            var altered = Source.AllFields.Concat(Sink.AllFields).Concat(Run.AllFields).Select(f => f.AlteredPath).OfType<string>().ToList();
+            if (altered.Count > 0)
+                warnings.Add($"Studio cannot keep these values as written: {string.Join(", ", altered)}. Saving changes them.");
             if (unknown.Count > 0)
                 warnings.Add($"Not loaded, unknown to this version: {string.Join(", ", unknown)}. Saving drops them.");
             FileWarning = warnings.Count == 0 ? null : string.Join(" ", warnings);
             FilePath = path;
+            textOnDisk = null;
         }
         finally
         {
@@ -242,8 +247,20 @@ public sealed partial class MainViewModel : ObservableObject
             Problems.Add(new Problem($"map.{entry.Field.Trim()}", entry.Error));
         }
 
+        foreach (var entry in MapEntries.Where(e => e.Field.Trim().Length == 0 && e.Template.Trim().Length > 0))
+        {
+            entry.Error = "field name is empty: this line is not saved";
+            Problems.Add(new Problem("map", entry.Error));
+        }
+
         foreach (var (section, path) in new[] { (Source, "source"), (Sink, "sink") })
         {
+            foreach (var field in section.Fields.Where(f => f.HasUnnamedEntry))
+            {
+                field.Error = "a line has a value but no name: it is not saved";
+                Problems.Add(new Problem($"{path}.{field.Name}", field.Error));
+            }
+
             foreach (var field in section.Fields.Where(f => f.DuplicateKey is not null))
             {
                 field.Error = $"duplicate name '{field.DuplicateKey}': only its first line is saved";
@@ -536,8 +553,10 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (LoadText(text, file))
-            Remember(file);
+        if (!LoadText(text, file))
+            return;
+        textOnDisk = text;
+        Remember(file);
     }
 
     [RelayCommand]
@@ -553,6 +572,9 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task<bool> SaveToAsync(string file)
     {
         if (!IsValid && !await dialogs.ConfirmAsync("Save an invalid task?", $"The task has {Problems.Count} problem(s); taskus will refuse to run it.\n\n{string.Join("\n", Problems.Take(5))}"))
+            return false;
+        if (file == FilePath && ChangedOnDisk(file)
+            && !await dialogs.ConfirmAsync("File changed on disk", $"Another program changed {Path.GetFileName(file)} after it was opened here. Saving replaces those changes. Save anyway?"))
             return false;
         string written;
         try
@@ -570,10 +592,23 @@ public sealed partial class MainViewModel : ObservableObject
         var check = TaskYaml.Read(written);
         FileWarning = check.IsFailure ? $"The saved file does not read back: {check.Error}" : null;
         FilePath = file;
+        textOnDisk = written;
         IsDirty = false;
         Remember(file);
         Validate();
         return true;
+    }
+
+    private bool ChangedOnDisk(string file)
+    {
+        try
+        {
+            return textOnDisk is not null && fs.File.Exists(file) && fs.File.ReadAllText(file) != textOnDisk;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false; // the save that follows reports it
+        }
     }
 
     private void Remember(string file)

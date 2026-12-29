@@ -137,4 +137,23 @@ public class ValidationTests
 
         TaskusStudio.Model.Validation.Check(TASK, "t", new System.Text.Json.Nodes.JsonObject { ["empty"] = null }).Should().NotBeEmpty();
     }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Priority", "High")]
+    public void LineWithoutAName_IsAProblem()
+    {
+        var vm = TestData.NewDocument();
+        vm.LoadText(TestData.Template("excel-to-api-post"), null);
+        var before = vm.Problems.Count;
+
+        vm.AddMapEntryCommand.Execute(null);
+        vm.Problems.Should().HaveCount(before, "a new empty line is not an error yet");
+        vm.MapEntries[^1].Template = "{{ row.Code }}";
+        vm.Sink.Field("headers")!.Entries.Add(new KeyValueViewModel { Value = "abc" });
+
+        vm.MapEntries[^1].Error.Should().Contain("field name is empty");
+        vm.Problems.Select(p => p.Path).Should().Contain("map").And.Contain("sink.headers");
+        vm.IsValid.Should().BeFalse();
+    }
 }

@@ -19,7 +19,9 @@ public sealed partial class SettingsViewModel(AppSettings settings) : Observable
     public void Apply()
     {
         settings.TaskusPath = TaskusPath.Trim();
-        settings.SecretsPath = SecretsPath.Trim();
+        // The protected copy is found from the plain name; given the .sec name, both names would be one file.
+        var secrets = SecretsPath.Trim();
+        settings.SecretsPath = Path.GetExtension(secrets).Equals(".sec", StringComparison.OrdinalIgnoreCase) ? Path.ChangeExtension(secrets, ".yaml") : secrets;
         settings.Theme = Theme;
         settings.Save();
     }

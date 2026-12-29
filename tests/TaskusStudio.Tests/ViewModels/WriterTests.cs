@@ -172,4 +172,23 @@ public class WriterTests
 
         Taskus.Config.TaskLoader.Parse(vm.YamlText, "t", []).Value.Map["x"].Should().Be(template);
     }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [InlineData("  \ntext")]
+    [InlineData("\n  \ntext\n")]
+    [InlineData(" \n")]
+    [InlineData("\n")]
+    [InlineData("  indented\nnext")]
+    [InlineData("\n  indented\nnext")]
+    public void MultiLineText_ReadsBackTheSame(string text)
+    {
+        var map = new YamlMappingNode();
+        map.Add("body", TaskYaml.Scalar(text));
+
+        var read = TaskYaml.Read(TaskYaml.Write(map));
+
+        read.IsSuccess.Should().BeTrue();
+        TaskYaml.Text(read.Value.Children[new YamlScalarNode("body")]).Should().Be(text);
+    }
 }
