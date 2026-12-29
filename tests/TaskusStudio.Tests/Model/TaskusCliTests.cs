@@ -50,7 +50,7 @@ public class TaskusCliTests
     [Trait("Category", "Unit")]
     public void CoreVersion_IsReferencedTaskusCore()
     {
-        TaskusCli.CoreVersion.Should().Be("0.14");
+        TaskusCli.CoreVersion.Should().Be("0.15");
     }
 
     [Fact]
@@ -58,15 +58,15 @@ public class TaskusCliTests
     [Trait("Priority", "High")]
     public void VersionMismatch_SameMajorMinor_IsNull()
     {
-        TaskusCli.VersionMismatch("0.14.3").Should().BeNull();
-        TaskusCli.VersionMismatch("0.14.0-beta+abc").Should().BeNull();
+        TaskusCli.VersionMismatch("0.15.3").Should().BeNull();
+        TaskusCli.VersionMismatch("0.15.0-beta+abc").Should().BeNull();
     }
 
     [Fact]
     [Trait("Category", "Unit")]
     public void VersionMismatch_OtherVersion_NamesBoth()
     {
-        TaskusCli.VersionMismatch("0.7.1").Should().Contain("0.7.1").And.Contain("0.14.x");
+        TaskusCli.VersionMismatch("0.7.1").Should().Contain("0.7.1").And.Contain("0.15.x");
     }
 
     [Fact]

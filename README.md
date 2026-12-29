@@ -10,7 +10,7 @@ Studio creates new task files and opens existing ones, validates them as you typ
 
 ## Status
 
-Version 0.14.0. Works with Taskus 0.14.x.
+Version 0.15.0. Works with Taskus 0.15.x.
 
 ## Features
 
